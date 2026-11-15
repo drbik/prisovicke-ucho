@@ -9,11 +9,14 @@ export interface CastDokumentu {
   // Číslo strany PDF, u stránek webu null.
   strana: number | null;
   text: string;
+  // Název části pro hlavičku jejích úseků, když se liší od názvu dokumentu (pozvánka na hlavní stránce obce).
+  nazev?: string;
 }
 
 export interface NovyUsek {
   strana: number | null;
   text: string;
+  nazev?: string;
 }
 
 // Tečka za zkratkou (č., čp., odst., s.r.o., Ing.) větu nekončí.
@@ -59,7 +62,7 @@ export function prekryv(text: string, delka = PREKRYV) {
 
 export function rozdelitNaUseky(casti: CastDokumentu[], { delka = DELKA_USEKU, delkaPrekryvu = PREKRYV } = {}): NovyUsek[] {
   const useky: NovyUsek[] = [];
-  for (const { strana, text } of casti) {
+  for (const { strana, text, nazev } of casti) {
     const fronta = text.split(/\n\s*\n/).map((odstavec) => odstavec.trim()).filter(Boolean);
     let kusy: string[] = [];
     let delkaKusu = 0;
@@ -71,7 +74,7 @@ export function rozdelitNaUseky(casti: CastDokumentu[], { delka = DELKA_USEKU, d
     };
     const ulozit = () => {
       const hotovy = kusy.join('\n\n');
-      useky.push({ strana, text: hotovy });
+      useky.push({ strana, text: hotovy, ...(nazev ? { nazev } : {}) });
       kusy = [];
       delkaKusu = 0;
       pridat(prekryv(hotovy, delkaPrekryvu));
@@ -102,7 +105,7 @@ export function rozdelitNaUseky(casti: CastDokumentu[], { delka = DELKA_USEKU, d
       const zbytek = kusy.slice(sPrekryvem ? 1 : 0).join('\n\n');
       const posledni = useky.at(-1);
       if (sPrekryvem && posledni?.strana === strana && zbytek.length < MIN_ZBYTEK) posledni.text += `\n\n${zbytek}`;
-      else useky.push({ strana, text: kusy.join('\n\n') });
+      else useky.push({ strana, text: kusy.join('\n\n'), ...(nazev ? { nazev } : {}) });
     }
   }
   return useky;

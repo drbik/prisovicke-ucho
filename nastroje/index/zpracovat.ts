@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { TypDokumentu, Usek, ZdrojovyDokument } from '../../src/lib/odpovedi/typy';
 import { hlavickaUseku } from '../../src/lib/odpovedi/zdroje';
 import { precistKarty } from './karty';
-import { CLANKY_BEZ_OCR_OBRAZKU, MAX_OBRAZKU_CLANKU, SLOZKA_DAT, WEB_NEZAVISLYCH } from './nastaveni';
+import { CLANKY_BEZ_OCR_OBRAZKU, MAX_OBRAZKU_CLANKU, SLOZKA_DAT, WEB_NEZAVISLYCH, WEB_OBCE } from './nastaveni';
 import { MIN_ZNAKU_STRANY, textPdf } from './pdf';
 import { precistPodklad, precistTlampac } from './nezavisli';
 import { jeCitelnyObrazek, jeCitelnyOcr, textOcr, textWordu } from './prevod';
@@ -25,6 +25,7 @@ import {
   type ZaznamSeznamu,
 } from './spolecne';
 import { rozdelitNaUseky, type CastDokumentu } from './useky';
+import { castiUvodu, precistUvod, type PolozkaTextuUvodu, type PolozkaUvodu } from './uvod';
 import { rozebratClanek, type Clanek, type ZaznamRest } from './wordpress';
 
 // Stránka úřední desky bývá jen obálka s odkazy na PDF. Bez vlastního textu do indexu nejde.
@@ -59,6 +60,8 @@ const zprava = {
   obrazky: [] as { url: string; nazev: string; obrazku: number }[],
   // Příspěvky Tlampače a soubory podkladů webu Nezávislých.
   nezavisli: [] as { url: string; nazev: string; znaku: number }[],
+  // Hlavní stránka obce (15. 11. 2026): pozvánky a oznámení, které se nepodařilo spojit s aktualitou v indexu.
+  uvod: { pozvanek: 0, oznameni: 0, bezClanku: [] as string[] },
 };
 const otisky = new Map<string, string>();
 const nacistText = async (soubor: string) => (existsSync(path.join(SLOZKA_DAT, soubor)) ? fs.readFile(path.join(SLOZKA_DAT, soubor), 'utf8') : null);
@@ -81,7 +84,7 @@ function pridat(dokument: Omit<ZdrojovyDokument, 'id' | 'otisk'>, casti: CastDok
       dokumentId: hotovy.id,
       poradi,
       strana: usek.strana,
-      hlavicka: hlavickaUseku(hotovy, usek.strana),
+      hlavicka: hlavickaUseku(usek.nazev ? { ...hotovy, nazev: usek.nazev } : hotovy, usek.strana),
       text: usek.text,
     });
   }
@@ -91,9 +94,10 @@ function pridat(dokument: Omit<ZdrojovyDokument, 'id' | 'otisk'>, casti: CastDok
 interface Rodic { url: string; typ: TypDokumentu; nazev: string; datum: string | null; pocetPriloh: number; textOdkazu: string }
 const rodice = new Map<string, Rodic[]>();
 const PORADI_RODICU: TypDokumentu[] = ['uredni-deska', 'aktualita', 'stranka'];
+const clanky = new Map<string, PolozkaTextuUvodu>();
 
 for (const zaznam of seznam) {
-  if (zaznam.typ === 'pdf' || zaznam.typ === 'karty' || zaznam.typ === 'nezavisli' || zaznam.typ === 'obrazek' || !jeStazeno(zaznam)) continue;
+  if (zaznam.typ === 'pdf' || zaznam.typ === 'karty' || zaznam.typ === 'nezavisli' || zaznam.typ === 'obrazek' || zaznam.typ === 'uvod' || !jeStazeno(zaznam)) continue;
   const ulozeny = stav.html[zaznam.url];
   const clanek: Clanek | null = rozebratClanek(await fs.readFile(path.join(SLOZKA_DAT, ulozeny.soubor), 'utf8'), zaznam.url);
   if (!clanek) continue;
@@ -112,6 +116,14 @@ for (const zaznam of seznam) {
       if (jeCitelnyObrazek(text)) zObrazku.push(text);
     }
   }
+  const r = rest[zaznam.url];
+  // Pro hlavní stránku: pozvánky a oznámení jsou aktuality, jejich název, datum a text plakátu se berou odsud.
+  clanky.set(zaznam.url, {
+    nazev: clanek.nazev,
+    url: zaznam.url,
+    zverejneno: zaznam.typ === 'uredni-deska' ? clanek.datum : r?.date.slice(0, 10) ?? clanek.datum,
+    plakat: zObrazku.length ? zObrazku.join('\n') : null,
+  });
   let vlastniText = clanek.text;
   for (const odkaz of clanek.dokumenty) if (odkaz.text) vlastniText = vlastniText.replaceAll(odkaz.text, '');
   const dostVlastnihoTextu = zObrazku.length > 0 || vlastniText.replace(/\s+/g, ' ').trim().length >= MIN_VLASTNIHO_TEXTU[zaznam.typ];
@@ -121,7 +133,6 @@ for (const zaznam of seznam) {
     if (zaznam.typ !== 'uredni-deska' && !pdf.length) zprava.bezTextu.push(zaznam.url);
     continue;
   }
-  const r = rest[zaznam.url];
   // Název řekne, že text pochází z OCR obrázku a může obsahovat chyby rozpoznání. Rozhoduje pozvánka sama.
   let nazev = clanek.nazev;
   if (zObrazku.length) {
@@ -139,6 +150,43 @@ for (const zaznam of seznam) {
     stazeno: ulozeny.stazeno,
     nadrazenyUrl: null,
   }, [{ strana: null, text: [clanek.text, ...zObrazku].filter(Boolean).join('\n\n') }]);
+}
+
+// 1a. Hlavní stránka obce (15. 11. 2026, hlášení Tomáše): plakáty s pozvánkami na akce a nejnovější oznámení. Pozvánky jsou
+// aktuality jen s nadpisem a obrázkem a obecný dotaz „jaké akce“ je v indexu nenašel. Nadpis, datum a text plakátu bere
+// dokument z aktualit zpracovaných výše, takže stránka sama žádný vlastní text nemá.
+{
+  const zaznam = seznam.find((z) => z.typ === 'uvod' && jeStazeno(z));
+  const html = zaznam && stav.uvod ? await nacistText('uvod.html') : null;
+  if (html && stav.uvod) {
+    const uvod = precistUvod(html, `${WEB_OBCE}/`);
+    const spojit = (polozky: PolozkaUvodu[]) => polozky.flatMap((p) => {
+      const clanek = clanky.get(p.url);
+      if (!clanek) zprava.uvod.bezClanku.push(p.url);
+      return clanek ? [clanek] : [];
+    });
+    const plakaty = spojit(uvod.pozvanky);
+    const oznameni = spojit(uvod.oznameni);
+    // Oznámení s plakátem (beseda, divadlo) je pozvánka. Ostatní jsou jen seznam nadpisů.
+    const pozvanky = [...plakaty, ...oznameni.filter((o) => o.plakat)];
+    const ostatni = oznameni.filter((o) => !o.plakat);
+    zprava.uvod.pozvanek = pozvanky.length;
+    zprava.uvod.oznameni = ostatni.length;
+    const casti = castiUvodu(stav.uvod.stazeno, pozvanky, ostatni);
+    if (casti.length) {
+      pridat({
+        url: `${WEB_OBCE}/`,
+        nazev: 'Hlavní stránka prisovice.cz: pozvánky na akce a oznámení obce (část textu rozpoznaná z obrázků)',
+        web: 'prisovice.cz',
+        typ: 'stranka',
+        zverejneno: null,
+        zmeneno: stav.uvod.stazeno.slice(0, 10),
+        mesicNahrani: null,
+        stazeno: stav.uvod.stazeno,
+        nadrazenyUrl: null,
+      }, casti);
+    }
+  }
 }
 
 // 1b. Stará úřední deska na prisovice.e-obec.cz (14. 11. 2026): název a datum vyvěšení dává deska sama. Když stejný dokument
@@ -285,4 +333,5 @@ for (const [typ, s] of Object.entries(souhrn)) console.log(`  ${typ}: ${s.dokume
 console.log(`Obálek bez vlastního textu ${zprava.obalky}, skenů ${zprava.skeny.length}, PDF se stranami bez textu ${zprava.castecneSkeny.length}, duplicit ${zprava.duplicity.length}, chyb ${zprava.chyby.length}.`);
 console.log(`Web Nezávislých: Tlampač a podklady ${zprava.nezavisli.length} dokumentů.`);
 console.log(`Aktuality a položky desky s textem z obrázku ${zprava.obrazky.length}.`);
+console.log(`Hlavní stránka: ${zprava.uvod.pozvanek} pozvánek, ${zprava.uvod.oznameni} oznámení, bez článku v indexu ${zprava.uvod.bezClanku.length}.`);
 console.log(`Word a ODT ${zprava.word.length}, PDF s textem z OCR ${zprava.ocr.length} (${zprava.ocr.reduce((s, o) => s + o.strany.length, 0)} stran), nečitelných stran OCR ${zprava.ocrNecitelne.length}.`);

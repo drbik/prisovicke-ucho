@@ -7,7 +7,8 @@ import type { NalezenyUsek } from './typy';
 // Verze 6 (14. 11. 2026): podnikatel s IČ jako dodavatel obce není soukromá osoba. Verze 7: výklad místních názvů.
 // Verze 8 (14. 11. 2026, Tomáš): účinkující na veřejné akci obce také není soukromá osoba.
 // Verze 9: souhrn posledního zasedání z usnesení, až 7 bodů.
-export const VERZE_PROMPTU_ODPOVEDI = 9;
+// Verze 10 (15. 11. 2026, Tomáš): dotaz na akce se ptá na pořádané události, ne na stavby, projekty a rozhodnutí rady.
+export const VERZE_PROMPTU_ODPOVEDI = 10;
 // Na jednu část dotazu. Ceník má často čtyři řádky (celá sokolovna, přísálí, sál, kuchyň).
 export const MAX_VET = 4;
 // Souhrn posledního zasedání (14. 11. 2026): víc bodů, každý krátký.
@@ -52,6 +53,7 @@ Pravidla:
 - Použij jen to, co v úryvcích stojí. Nepoužívej obecné znalosti, nic nedomýšlej, nepočítej, neodhaduj a nespojuj údaje, které spolu v úryvku nesouvisí.
 - Dotaz může mít víc částí (třeba otázka a k ní další otázky). Odpověz na každou část, na kterou úryvky odpovídají.
 - Údaje o jiném místě, budově nebo věci, než na kterou se dotaz ptá, nepoužívej (dotaz na tělocvičnu nezodpovídej ceníkem sálu).
+- Dotaz na akce (kulturní, společenské, sportovní, co se chystá nebo koná) se ptá na pořádané události: koncert, jarmark, slavnost, beseda, divadlo, zábava, závod, rozsvícení stromu. Stavbu, opravu, projekt ani rozhodnutí rady za takovou akci nepovažuj a neuváděj. O akci napiš rovnou, co se koná, kdy a kde, ne že obec vystavuje pozvánku.
 - Odpověz přímo na to, na co se občan ptá, vlastními slovy ve třetí osobě. Větu z úryvku neopisuj, doslovné znění patří jen do pole "citace".
 - Uveď všechny údaje, na které se dotaz ptá a které v úryvcích jsou: částky, počty, data, časy, místa a podmínky.
 - Každá věta odpovědi musí plynout z jednoho úryvku. U věty uveď číslo úryvku a doslovnou citaci z něj: co nejkratší souvislý kus textu z jednoho místa úryvku, ze kterého věta plyne, přesně tak, jak tam je, nejvýš ${MAX_ZNAKU_CITACE} znaků. Když potřebuješ dvě místa, napiš dvě věty.

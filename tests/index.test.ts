@@ -6,6 +6,7 @@ import { odstranitOpakovane, slozitStranu, spojitRadky } from '../nastroje/index
 import { odkazyPodkladu, precistPodklad, precistTlampac } from '../nastroje/index/nezavisli';
 import { jeCitelnyObrazek, jeCitelnyOcr, textOcr, textWordu } from '../nastroje/index/prevod';
 import { precistRobots } from '../nastroje/index/sit';
+import { castiUvodu, ocistitPlakat, precistUvod } from '../nastroje/index/uvod';
 import { formatPrilohy, souborPrilohy } from '../nastroje/index/spolecne';
 import { DELKA_USEKU, PREKRYV, prekryv, rozdelitNaMisto, rozdelitNaUseky } from '../nastroje/index/useky';
 import { datumZdroje } from '../src/lib/odpovedi/zdroje';
@@ -298,5 +299,90 @@ describe('Tlampač a podklady webu Nezávislých (10. 11. 2026)', () => {
     expect(datumZdroje(zaklad)).toBe('stav webu k 10. 11. 2026');
     expect(datumZdroje({ ...zaklad, typ: 'aktualita', zverejneno: '2026-11-06' })).toBe('zveřejněno 6. 11. 2026');
     expect(datumZdroje({ ...zaklad, web: 'prisovice.cz' })).toBe('staženo 10. 11. 2026');
+  });
+});
+
+describe('hlavní stránka obce jako zdroj pozvánek (15. 11. 2026)', () => {
+  const karta = (id: number, url: string, nazev: string | null) => `<div class="swiper-slide"><div class="sp-pcp-post pcp-item-${id}" data-id="${id}">
+    <div class="sp-pcp-post-thumb-area"><a class="sp-pcp-thumb" aria-label="feature_image" href="${url}"><img src="x-250x375.jpg" alt=""></a></div>
+    ${nazev ? `<h2 class="sp-pcp-title"><a href="${url}">${nazev}</a></h2>` : ''}</div></div>`;
+  const JARMARK = 'https://prisovice.cz/2026/11/jarmark/';
+  const STROM = 'https://prisovice.cz/2026/11/strom/';
+  const BESEDA = 'https://prisovice.cz/2026/10/beseda/';
+  const HTML = `<html><body>
+    <div id="pcp_wrapper-1" class="sp-pcp-section sp-pcp-container pcp-carousel-wrapper">${karta(1, JARMARK, null)}${karta(2, STROM, null)}</div>
+    <h1><span>Obecní úřad informuje:</span></h1>
+    <div id="pcp_wrapper-2" class="sp-pcp-section sp-pcp-container pcp-carousel-wrapper">${karta(1, JARMARK, 'Vánoční jarmark v&nbsp;Příšovicích')}${karta(2, STROM, 'Rozsvícení stromku')}${karta(3, BESEDA, 'Beseda s&nbsp;autorkou')}</div>
+    <h1>Novinky na úřední desce:</h1>
+    <div id="pcp_wrapper-3" class="sp-pcp-section sp-pcp-container sp-pcp-timeline-section">${karta(4, 'https://prisovice.cz/urednideska/zapis/', 'Zápis z jednání')}</div>
+    <h1>Fotogalerie z akcí:</h1>
+    <div id="pcp_wrapper-4" class="sp-pcp-section sp-pcp-container pcp-carousel-wrapper">${karta(5, 'https://prisovice.cz/2024/02/masopust/', 'Masopust')}</div>
+  </body></html>`;
+
+  it('plakáty bez nadpisu jsou pozvánky, blok „Obecní úřad informuje“ oznámení, úřední deska a galerie se nebere', () => {
+    const uvod = precistUvod(HTML, 'https://prisovice.cz/');
+    expect(uvod.pozvanky).toEqual([{ url: JARMARK, nazev: null }, { url: STROM, nazev: null }]);
+    // Pozvánky se v oznámeních neopakují.
+    expect(uvod.oznameni).toEqual([{ url: BESEDA, nazev: 'Beseda s autorkou' }]);
+  });
+
+  it('stránka bez bloku s plakáty nebo oznámeními vrátí prázdné seznamy', () => {
+    expect(precistUvod('<html><body><p>Nic</p></body></html>', 'https://prisovice.cz/')).toEqual({ pozvanky: [], oznameni: [] });
+  });
+
+  it('každá pozvánka je samostatná část s větou o akci, datem stažení a plakátem, oznámení jsou poslední část', () => {
+    const casti = castiUvodu(
+      '2026-11-15T10:00:00.000Z',
+      [
+        { nazev: 'Vánoční jarmark', url: JARMARK, zverejneno: '2026-11-12', plakat: 'VÁNOČNÍ\nJARMARK\nSOBOTA 21. A NEDĚLE 22.\nLISTOPADU 2026' },
+        { nazev: 'Rozsvícení stromku', url: STROM, zverejneno: '2026-11-12', plakat: null },
+      ],
+      [{ nazev: 'Nové vedení obce', url: BESEDA, zverejneno: '2026-11-06', plakat: null }],
+    );
+    expect(casti).toHaveLength(3);
+    expect(casti[0].text).toBe([
+      'Kulturní a společenské akce, které se v Příšovicích chystají do konce roku 2026: pozvánka na akci, kterou obec vystavuje na hlavní stránce webu prisovice.cz (stav k 15. 11. 2026).',
+      // Nadpis a text plakátu jsou jedna souvislá věta, aby citace přes jejich hranici šla najít v úseku.
+      'Vánoční jarmark: VÁNOČNÍ JARMARK SOBOTA 21. A NEDĚLE 22. LISTOPADU 2026',
+    ].join('\n'));
+    // Bez textu plakátu zůstane jen název, bez „null“ a bez dvojtečky.
+    expect(casti[1].text.split('\n')[1]).toBe('Rozsvícení stromku');
+    // Název akce je v hlavičce úseků části, aby ho viděl i model, který ověřuje větu s citací z plakátu.
+    expect(casti[0].nazev).toBe('Akce v Příšovicích: pozvánka na akci „Vánoční jarmark“ z hlavní stránky prisovice.cz (část textu rozpoznaná z obrázku)');
+    expect(casti[2].nazev).toBeUndefined();
+    expect(casti[2].text).toBe('Obecní úřad informuje: další nejnovější oznámení obce na hlavní stránce webu prisovice.cz (stav k 15. 11. 2026).\n- Nové vedení obce (zveřejněno 6. 11. 2026)');
+  });
+
+  it('bez oznámení má dokument jen pozvánky, bez pozvánek jen oznámení', () => {
+    const polozka = { nazev: 'Jarmark', url: JARMARK, zverejneno: null, plakat: null };
+    const jenPozvanky = castiUvodu('2026-11-15T10:00:00.000Z', [polozka], []);
+    expect(jenPozvanky).toHaveLength(1);
+    expect(jenPozvanky[0].text).not.toContain('Obecní úřad informuje');
+    expect(jenPozvanky[0].text).toContain('Jarmark');
+    const jenOznameni = castiUvodu('2026-11-15T10:00:00.000Z', [], [polozka]);
+    expect(jenOznameni).toHaveLength(1);
+    expect(jenOznameni[0].text).toContain('Obecní úřad informuje');
+    expect(castiUvodu('2026-11-15T10:00:00.000Z', [], [])).toEqual([]);
+  });
+
+  it('část s vlastním názvem ho předá úsekům, část bez názvu nic nepřidá', () => {
+    const useky = rozdelitNaUseky([
+      { strana: null, nazev: 'Pozvánka A', text: 'Krátký text pozvánky.' },
+      { strana: null, text: 'Druhá část bez názvu.' },
+    ]);
+    expect(useky).toEqual([
+      { strana: null, text: 'Krátký text pozvánky.', nazev: 'Pozvánka A' },
+      { strana: null, text: 'Druhá část bez názvu.' },
+    ]);
+  });
+});
+
+describe('čištění textu plakátu z OCR (15. 11. 2026)', () => {
+  it('zahodí rozbitá slova, čitelný text, čísla a časy nechá', () => {
+    expect(ocistitPlakat("ADVENTNÍ KONCERT SBORU Ml//űospd 'Pósněĺ, 000 SOBOTA 05.12.2026 od 18 hodin SOKOLOVNA čp. 145 v Příšovicích"))
+      .toBe('ADVENTNÍ KONCERT SBORU SOBOTA 05.12.2026 od 18 hodin SOKOLOVNA čp. 145 v Příšovicích');
+    expect(ocistitPlakat('v pátek 27. 11.2026\nOD 17:00 HODIN 7Öšit vnůžeW občeľstwcní, Zahraje na harmoniku Ondřej Zlevor'))
+      .toBe('v pátek 27. 11.2026 OD 17:00 HODIN Zahraje na harmoniku Ondřej Zlevor');
+    expect(ocistitPlakat('Vstup: 150 Kč * děti zdarma (do 15 let) – www.prisovice.cz')).toBe('Vstup: 150 Kč * děti zdarma (do 15 let) – www.prisovice.cz');
   });
 });

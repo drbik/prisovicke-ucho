@@ -1,6 +1,6 @@
 # Index zdrojů pro odpovědi z webu
 
-*Krok 8 z [plánu MVP](plan-mvp.md#krok-8-index-webu-a-odpověď-s-citací). Stav indexu k 14. 11. 2026 (okno 4 roky, OCR obrázků, stará úřední deska). Tabulka zdrojů níže je ze 13. 11. 2026.*
+*Krok 8 z [plánu MVP](plan-mvp.md#krok-8-index-webu-a-odpověď-s-citací). Stav indexu k 15. 11. 2026 (okno 4 roky, OCR obrázků, stará úřední deska, hlavní stránka obce). Tabulka zdrojů níže je ze 13. 11. 2026.*
 
 Index drží text webu obce prisovice.cz a veřejný obsah webu Nezávislých pro Příšovice (karty projektů, Tlampač a podklady). Z něj ucho hledá odpověď na potvrzený dotaz (F-70 až F-76). Index se aktualizuje jen ručně (F-71). Pravidelný běh do MVP nepatří.
 
@@ -23,6 +23,21 @@ Odhad neuronů vychází z poměru předchozích nahrání (zhruba 0,52 neuronu 
 - Staženo 17 obrázků (33 požadavků). Text z obrázku má 8 aktualit: jarmark, rozsvícení stromečku, koncert My Gospel, beseda s Marií Formáčkovou, Panova flétna, Čistá řeka Jizera, divadlo v Pěnčíně a platební portál.
 - Index po nahrání: D1 560 dokumentů a 5 077 úseků, Vectorize 5 077 vektorů. Embeddingy se počítaly pro 9 úseků.
 - `hledat.ts "Kdy budou vánoční trhy?"` najde aktualitu s jarmarkem vektorově i fulltextem. Pozvánka zní: sobota 21. a neděle 22. listopadu 2026, Sokolovna čp. 145, vždy od 10:00 do 15:00 hodin.
+
+**Hlavní stránka prisovice.cz jako zdroj pozvánek (15. 11. 2026, hlášení Tomáše):** na dotaz „Jaké akce připravují Příšovice do konce roku? Jdou o kulturní nebo společenské akce?“ ucho odpovědělo zavádějícími zdroji (stezka u KFC z webu Nezávislých, úprava terénu pro betlém ze zápisu rady) a pozvánky z hlavní stránky vynechalo. Správná odpověď měla vzejít z plakátů nahoře na hlavní stránce obce: vánoční jarmark 21. a 22. 11., rozsvícení stromku 27. 11. a koncert My Gospel 5. 12. 2026.
+
+- **Příčina:** hlavní stránka měla v seznamu stav `bez-obsahu`, protože nemá vlastní článek. Pozvánky byly v indexu jen jako tři izolované aktuality s textem plakátu z OCR. Plakát nemá slova „akce“ ani „kulturní“, takže obecný dotaz je mezi 5 000 úseky nenašel. V obcích navíc „akce“ znamená i stavbu nebo projekt, proto hledání vytáhlo karty projektů a zápisy rady.
+- **Oprava dat:** `index:stahnout` stahuje hlavní stránku při každém běhu (jeden požadavek, porovnává se otisk, protože se v sitemapě nemění datum). `index:zpracovat` z ní přečte plakáty (karusel bez nadpisů) a blok „Obecní úřad informuje“ (`nastroje/index/uvod.ts`) a sestaví dokument s adresou `https://prisovice.cz/`. Nadpis, datum a text plakátu bere z aktualit zpracovaných ve stejném běhu, takže stránka sama žádný text nemá. Dokument má v seznamu zdrojů datum „aktualizováno“ podle dne stažení.
+- **Stavba dokumentu:** pozvánka je plakát z horního bloku a také oznámení, které má plakát (beseda, divadlo v Pěnčíně). Každá je samostatná část (`CastDokumentu.nazev` v `useky.ts`) s vlastní hlavičkou „Akce v Příšovicích: pozvánka na akci „…“ z hlavní stránky prisovice.cz“, úvodní větou „Kulturní a společenské akce, které se v Příšovicích chystají do konce roku …“ a jednou souvislou větou „nadpis: text plakátu“. Oznámení bez plakátu jsou poslední část jako seznam nadpisů. Z textu plakátu se vyhazují slova, která OCR rozbilo („Ml//űospd“, „000“). Datum stažení je v textu, aby model poznal pozvánky, které už minuly.
+- **Co se při ladění ukázalo (každý bod byl příčinou zahozené nebo neúplné odpovědi):**
+  - Všechny plakáty v jednom úseku (limit 1 200 znaků): model dostal jen některé, chybělo rozsvícení stromku. Proto jedna část na pozvánku.
+  - Popisek „Plakát (text rozpoznaný z obrázku):“ mezi nadpisem a textem plakátu: model ho v citaci vynechal, citace se nenašla v úseku jako souvislý text a ověření celou odpověď zahodilo (`citace-neni-v-useku`). Proto jedna souvislá věta.
+  - Jméno akce jen v nadpisu, ne v textu plakátu („My Gospel“ je logo): ověření vidí jen hlavičku úseku a citaci a větu „koncert sboru My Gospel“ s citací z plakátu zamítlo (`neplyne-z-citace`). Proto název akce v hlavičce.
+  - Hlavička bez slova „akce“: podobnost dotazu „Jaké akce připravují Příšovice do konce roku?“ s pozvánkou byla 0,55, tedy jako šum v indexu (0,58 až 0,60), a vektorové hledání pozvánky nenašlo. Se zněním hlavičky a úvodu výše je to 0,60 až 0,65 (změřeno kosinem bge-m3 před nahráním).
+- **Prompt odpovědi verze 10:** model k pozvánkám přidával věty o stavbách a rozhodnutích rady („stezka podél dálnice u KFC“, „úprava terénu pro betlém“, „čištění koryta Příšovky“), ověření je občas zamítlo a podle F-75 padla celá část. Nové pravidlo: dotaz na akce se ptá na pořádané události (koncert, jarmark, slavnost, beseda, divadlo, zábava, závod), stavbu, opravu, projekt ani rozhodnutí rady za akci nevydává a o akci píše rovnou co, kdy a kde. Průběh pěti běhů dotazu „Jaké akce připravují Příšovice do konce roku?“: prompt verze 9 a tehdejší dokument 2 z 5, verze 10 a tehdejší dokument 3 z 5, verze 10 a dokument v konečné podobě 5 z 5. Pravidlo a úpravy dokumentu se tedy neměřily odděleně.
+- **Výsledek (ostrý index, `dotaz.ts`):** původní dotaz ze snímku dává ve třech ze tří běhů jarmark, rozsvícení stromku a koncert My Gospel s místem a časem a cituje hlavní stránku. „Kdy se rozsvěcí vánoční strom?“ a „Kdy je vánoční jarmark?“ odpoví správně, „Jak se bude jmenovat nový dětský koutek?“ zůstává bez odpovědi (`model-nevi`). Typová sada (30 otázek) na prompt verze 9 a novém indexu: 12 z 16 s odpovědí, 9 z 10 zastupitelům, 4 ze 4 nehledat. Na verzi 10: totéž (12/16, 9/10, 4/4), rozdíly mezi běhy jsou šum modelu (Q07, Q11, Q16, Q21 kolísají i bez změny, Q11 prošla ve 4 ze 4 samostatných běhů).
+- **Stav po nahrání:** D1 566 dokumentů a 5 112 úseků, Vectorize 5 112 vektorů. Dokument hlavní stránky má 6 úseků. Embeddingy se počítaly jen pro změněné úseky.
+- **Co zbývá:** pozvánky přibývají a mizí z hlavní stránky bez změny sitemapy. Dokument odráží stav při posledním `index:stahnout`, takže po každé nové pozvánce je potřeba index obnovit ručně (F-71) a minulé pozvánky (beseda 12. 11.) v něm zůstávají, dokud je web nesundá. Model je podle dnešního data nevydává za příští. Občasná zamítnutí ověřením u vět se jmény z plakátů (divadlo v Pěnčíně má obsazení se jmény soukromých osob) a technické chyby `chyba-ai` po 25 s jsou stejná povaha problému jako u ostatních dotazů, ne vada tohoto zdroje.
 
 **Archiv úřední desky a stará deska na e-obec.cz (14. 11. 2026, pokyn Tomáše):**
 
@@ -117,7 +132,7 @@ Výsledek: odpověď dostane 12 až 13 ze 15 dotazů (před úpravami 7 z 15). P
 
 Všechno běží ručně na počítači, ne ve Workeru. K Cloudflare se skripty připojí přes přihlášení Wranglerem (`npx wrangler login`), bez API tokenu.
 
-1. `npm run index:stahnout`: stáhne robots.txt, sitemapy, data z REST API, stránky, PDF a titulní stránku webu Nezávislých. Posílá nejvýš zhruba jeden požadavek za sekundu s obecným User-Agentem. První běh trval asi 27 minut a poslal 728 požadavků. Druhý běh stáhl 0 souborů a poslal 8 požadavků, protože nic se nezměnilo (datum změny v sitemapě, uložené PDF a ETag titulní stránky).
+1. `npm run index:stahnout`: stáhne robots.txt, sitemapy, data z REST API, stránky, PDF, hlavní stránku prisovice.cz (vždy znovu, mění se bez změny sitemapy) a titulní stránku webu Nezávislých. Posílá nejvýš zhruba jeden požadavek za sekundu s obecným User-Agentem. První běh trval asi 27 minut a poslal 728 požadavků. Druhý běh stáhl 0 souborů a poslal 8 požadavků, protože nic se nezměnilo (datum změny v sitemapě, uložené PDF a ETag titulní stránky).
 2. `npm run index:word`: převede stažené dokumenty Word a ODT na prostý text v UTF-8. Převod dělá nainstalovaný Microsoft Word s vypnutými makry, soubory otevírá jen ke čtení a na konci se zavře. Soubor, který Word hlásí jako poškozený, zkusí otevřít s opravou. Už převedené dokumenty přeskočí.
 3. `npm run index:ocr`: strany PDF bez textové vrstvy vykreslí do obrázku (asi 300 dpi) a přečte je OCR ve Windows v češtině. Od 13. 11. 2026 stejně přečte i stažené obrázky pozvánek z aktualit a úřední desky. Nic se neinstaluje a nic neodchází mimo počítač. Rozpoznané strany přeskočí, obrázky po OCR smaže.
 4. `npm run index:zpracovat`: vytáhne text z HTML a PDF (`pdfjs-dist`), přidá text z Wordu a z OCR, rozdělí ho na úseky (asi 1 200 znaků, překryv 150) a zapíše dokumenty, úseky a zprávu o vynechaném. Trvá asi 5 minut. Od 12. 11. 2026 odděluje v PDF sloupce tabulek znaky „ | “ (mezera větší než trojnásobek výšky písma), stejně jako u Wordu. Bez toho splýval ceník Sokolovny („Celá sokolovna 4.000 Kč + energie 8.000 Kč“) a nešlo poznat, že 8 000 Kč je kauce. Změnilo se tím 1 014 úseků ve 186 dokumentech, hlavně rozpočty, závěrečné účty, zápisy a ceníky.
@@ -128,6 +143,8 @@ Všechno běží ručně na počítači, ne ve Workeru. K Cloudflare se skripty 
 Stažené soubory, vytažený text a vektory leží mimo repozitář ve složce `%USERPROFILE%\.prisovicke-ucho\index` (lze změnit proměnnou `UCHO_DATA`).
 
 `npx tsx nastroje/index/hledat.ts "dotaz"` ukáže, které úseky najde vektorové a které fulltextové hledání. Slouží k ladění.
+
+`npx tsx nastroje/index/dotaz.ts "dotaz"` pošle dotaz celou cestou odpovědi jako stránka (dělení na části, hledání, odpověď, ověření) proti ostrému indexu a vypíše části, věty, zdroje a důvod předání zastupitelům. Nic neukládá, ani do feedu. S `UCHO_LADIT=1` vypíše i surové výstupy modelu, takže je vidět, která věta ověření neprošla. Stojí neurony jako jeden dotaz na stránce.
 
 ## Cloudflare
 

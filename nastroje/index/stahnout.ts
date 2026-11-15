@@ -289,6 +289,34 @@ for (const [url, rodic] of obrazky) {
   pocty.stazeno += 1;
 }
 
+// 5c. Hlavní stránka prisovice.cz (15. 11. 2026): plakáty s pozvánkami na akce a nejnovější oznámení. Mění se bez změny
+// data v sitemapě, proto se stahuje při každém běhu (jeden požadavek). Pozvánky odkazují na aktuality stažené výše.
+{
+  const adresa = `${WEB_OBCE}/`;
+  const zaznam: ZaznamSeznamu = { url: adresa, typ: 'uvod', stav: 'stazeno' };
+  seznam.push(zaznam);
+  if (!jePovoleno(adresa)) {
+    zaznam.stav = 'robots';
+  } else {
+    const vysledek = await stahovac.stahnout(adresa);
+    if (vysledek.status !== 200) {
+      zaznam.stav = 'chyba';
+      zaznam.duvod = `HTTP ${vysledek.status}`;
+    } else {
+      const html = dekodovat(vysledek.bajty);
+      const otisk = sha1(html);
+      if (stav.uvod?.otisk === otisk && existsSync(path.join(SLOZKA_DAT, 'uvod.html'))) {
+        zaznam.stav = 'beze-zmeny';
+        pocty.bezeZmeny += 1;
+      } else {
+        await fs.writeFile(path.join(SLOZKA_DAT, 'uvod.html'), html, 'utf8');
+        stav.uvod = { stazeno: ted(), otisk };
+        pocty.stazeno += 1;
+      }
+    }
+  }
+}
+
 // 6. Karty projektů z ostrého webu Nezávislých. Soubory projektu webu slouží jen ke kontrole.
 {
   const zaznam: ZaznamSeznamu = { url: `${WEB_NEZAVISLYCH}/`, typ: 'karty', stav: 'stazeno' };
