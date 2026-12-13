@@ -344,7 +344,7 @@ for (const [url, rodic] of obrazky) {
   }
   const karty = precistKarty(await fs.readFile(path.join(SLOZKA_DAT, 'karty.html'), 'utf8'));
   zaznam.duvod = `${karty.length} karet`;
-  const projektWebu = process.env.UCHO_WEB_PROJEKT ?? 'C:/Users/tomas/OneDrive/06_CODEX/WEB_Prisovice';
+  const projektWebu = process.env.UCHO_WEB_PROJEKT ?? 'C:/Users/tomas/Projekty/WEB_Prisovice';
   const slozkaKaret = path.join(projektWebu, 'src', 'content', 'projects');
   if (existsSync(slozkaKaret)) {
     // Soubory mají v názvu pořadí (26-budoucnost-…), stabilní klíč karty je slug ve frontmatteru. Jen se čtou.

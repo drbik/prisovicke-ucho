@@ -26,7 +26,7 @@ Vedle toho vznikne sada typových otázek. Do kroku 11 slouží jako testovací 
 ## Zdroje
 
 - **prisovice.cz**: stránky, aktuality a zveřejněné dokumenty (PDF). Úřední deska na prisovice.e-obec.cz se nesleduje.
-- **Web Nezávislých**: jen publikované karty projektů ze `src/content/projects/` ve složce `C:\Users\tomas\OneDrive\06_CODEX\WEB_Prisovice`. Z pravidel webu (`AGENTS.md`, `README.md`) a z frontmatteru zjisti, co je publikované. Cituj adresu karty na nezavisli-prisovice.cz a ověř, že na ostrém webu existuje. Soubor na disku necituj.
+- **Web Nezávislých**: jen publikované karty projektů ze `src/content/projects/` ve složce `C:\Users\tomas\Projekty\WEB_Prisovice`. Z pravidel webu (`AGENTS.md`, `README.md`) a z frontmatteru zjisti, co je publikované. Cituj adresu karty na nezavisli-prisovice.cz a ověř, že na ostrém webu existuje. Soubor na disku necituj.
 - **Nikdy:** `src/content/akce-prisovice-timeline.md` ani jiný neveřejný obsah webu Nezávislých.
 - Složka `WEB_Prisovice` je jen ke čtení. Zpřístupni ji jen ke čtení (`/add-dir`), nebo čti absolutní cestou. Nic v ní neměň a nespouštěj v ní zapisující příkazy.
 
@@ -100,7 +100,7 @@ Krok 8 je hotový, až platí všechno níže. Co neplatí, se v závěrečné z
 ## Pravidla, která platí vždy
 
 - Ucho má vlastní Worker. Nikdy nenasazuj do Workeru webu `prisovice-nezavisli`.
-- `WEB_Prisovice` a `C:\Users\tomas\OneDrive\06_Podcast Language Learning App\docs\history\lessons-learned.md` jsou jen ke čtení.
+- `WEB_Prisovice` a `C:\Users\tomas\Projekty\PodcastLanguageApp\docs\history\lessons-learned.md` jsou jen ke čtení.
 - Token ani klíč nikdy do repozitáře ani do výpisu. Nasazuj přes přihlášení Wranglerem.
 - Bez bezplatných modelů z OpenRouteru, bez AI Gateway a bez serverové fronty.
 - Automatická odpověď smí obsahovat jen informace z nalezených úryvků, nikdy si nic nedomýšlí.
